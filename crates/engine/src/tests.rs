@@ -26,6 +26,7 @@ mod filesystem_history;
 mod focus_scan;
 mod folders;
 mod forget_local;
+mod gif_export;
 mod history_cursor;
 mod hold_view;
 mod ids_params;
