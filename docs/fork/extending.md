@@ -27,30 +27,36 @@ shows what such an API has to carry.
 
 ## Adding a feature as a command
 
-The GIF export ([../gif-export.md](../gif-export.md)) is the worked example; each step names its file.
+The GIF and video export ([../animation-export.md](../animation-export.md)) is the worked example; each step names
+its file.
 
-1. **Domain logic in a crate of its own**, with no UI, catalog or files (`crates/gif`). Give it the crate-root
+1. **Domain logic in a crate of its own**, with no UI, catalog or files (`crates/animation`). Give it the crate-root
    attributes every production crate has (`#![forbid(unsafe_code)]` and the `deny` list), `workspace = true` under
    `[lints]`, and a line in the layer table (`xtask/src/layers.rs`). Unit tests sit next to the code.
-2. **The session's side** in an engine module (`crates/engine/src/gif_export.rs`): parse and check the params,
+2. **The session's side** in an engine module (`crates/engine/src/animation_export.rs`): parse and check the params,
    read what the job needs from the session (`prepare`), and do the work on any thread (`Prepared::run`) with a
    progress callback and a cancel flag. Write files as `<file>.part` and rename when complete; check
    `check_write_target` first so an original is never replaced.
-3. **The command** (`crates/engine/src/cmd/gif.rs`): a `specs()` function returning `cmd!(…)` entries. The params
+3. **The command** (`crates/engine/src/cmd/animation.rs`): a `specs()` function returning `cmd!(…)` entries. The params
    string is the documentation agents read, so say every key, range, default and the reply. Work that can take more
    than a moment starts a row in the activity stack and runs on a worker thread
    ([../background-tasks.md](../background-tasks.md)); `wait: true` runs it in the call for scripts and tests.
-4. **Engine tests** (`crates/engine/src/tests/gif_export.rs`): every refused parameter, the result, the activity
+4. **Engine tests** (`crates/engine/src/tests/animation_export.rs`): every refused parameter, the result, the activity
    row, cancel leaving nothing behind, a photo that can't be rendered.
-5. **A dialog, if the feature needs one** (`crates/ui-egui/src/dialogs/gif_export.rs`): its state is a `Dialog`
+5. **A dialog, if the feature needs one** (`crates/ui-egui/src/dialogs/animation_export.rs`): its state is a `Dialog`
    variant, `dialog.<name>` opens it, `app.<name>` asks for a path and runs the engine command, and a `poll`
    function toasts how a background job ended.
 6. **One page in `docs/`** and a row in [README.md](README.md#what-the-fork-adds).
 7. `cargo xtask ci --quick` while working, `cargo xtask ci` before merging.
 
+**When the feature grows a second variant**, put what the variants share behind one interface and leave the rest of
+the feature alone. The export began as GIF only; video was added as a second `AnimationWriter` beside the GIF one
+(`crates/animation/src/writer.rs`), chosen by a `Format`, and the sequence, the command, the dialog and the job
+stayed one of each. That interface was written when the second format arrived, not before.
+
 ## Edits to upstream files
 
-A feature's own files never conflict with upstream. These are the lines the GIF export had to add to files upstream
+A feature's own files never conflict with upstream. These are the lines the GIF and video export had to add to files upstream
 also changes; a new feature adds its own lines next to them. When a merge of a new upstream release conflicts, it is here.
 
 | File | What is added |

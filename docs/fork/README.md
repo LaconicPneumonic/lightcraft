@@ -8,13 +8,14 @@ cover only what differs.
 |---|---|
 | This page | Which branch is what, how to take a new upstream release, how to build and install |
 | [extending.md](extending.md) | How LightCraft is extended (it has no plug-in framework) and the steps for adding a feature |
-| [../gif-export.md](../gif-export.md) | The animated GIF export |
+| [../animation-export.md](../animation-export.md) | The GIF and video export: reference |
+| [../animation-export-tutorial.md](../animation-export-tutorial.md) | How to make a GIF or a Story video, step by step, in the app and from the command line |
 
 ## What the fork adds
 
 | Feature | Commands | Lives in | Since |
 |---|---|---|---|
-| Animated GIF export | `gif.export`, `gif.exportStatus`; File ▸ Export as GIF… | `crates/gif`, `crates/engine/src/gif_export.rs`, `crates/ui-egui/src/dialogs/gif_export.rs` | 0.21.1 |
+| GIF and video export: photos in a chosen order, each for its own time, played a chosen number of times, as an animated GIF or an Instagram Story video | `animation.export`, `animation.exportStatus`; File ▸ Export as GIF or Video… | `crates/animation`, `crates/engine/src/animation_export.rs`, `crates/ui-egui/src/dialogs/animation_export.rs` | 0.21.1 |
 
 ## Remotes and branches
 
@@ -55,5 +56,11 @@ before replacing it with the one in the DMG.
 - A feature goes in files of its own; an upstream file gets the one-line hook that registers it, and no more. That
   keeps the merge in step 3 above small.
 - Each feature has one page in `docs/`, a row in the table above, and tests that would fail without it.
+- **New dependencies are the exception, not the habit.** A third-party package the fork adds must be all of:
+  approved by the fork's owner before it is added, from a well-starred GitHub repository, and a release at least
+  7 days old (a fresh release has had no time for a compromise to be noticed). When asking for approval, give the
+  package, its version and release date, its repository and star count, and its licence. A package upstream already
+  has in `Cargo.lock` needs no new approval at that version. Prefer writing a small piece here over adding a small
+  dependency.
 - Nothing is sent upstream from here without deciding to: upstream's contribution rules (issue first, CI, credits)
   apply to that, not to this fork's branches.

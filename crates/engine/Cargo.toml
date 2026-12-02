@@ -34,7 +34,7 @@ crc32fast = { workspace = true }
 lightcraft-merge = { workspace = true }
 lightcraft-geocode = { workspace = true }
 lightcraft-slideshow = { workspace = true }
-lightcraft-gif = { workspace = true }
+lightcraft-animation = { workspace = true }
 rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

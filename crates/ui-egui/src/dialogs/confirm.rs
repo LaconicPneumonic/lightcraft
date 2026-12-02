@@ -207,10 +207,10 @@ pub fn confirm_dialog(app: &mut LightcraftApp, dlg: &Dialog) -> Result<serde_jso
         ),
         Dialog::ContactSheet { options } => app.run("app.contactSheet", json!(options)),
         Dialog::SlideshowExport { settings } => app.run("app.slideshowExport", json!(settings)),
-        Dialog::GifExport { settings, ids } => {
-            let mut params = json!(settings);
+        Dialog::AnimationExport { settings, ids } => {
+            let mut params = settings.params();
             params["ids"] = json!(ids);
-            app.run("app.gifExport", params)
+            app.run("app.animationExport", params)
         }
         Dialog::Print => app.run("app.print", json!({})),
         Dialog::CopySettings { groups } => app.run("develop.copy", json!({"groups": groups})),

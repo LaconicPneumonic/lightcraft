@@ -1,15 +1,15 @@
-//! The GIF's size, and how a photo of another shape sits on it.
+//! The size of an animation's frames, and how a photo of another shape sits on it.
 
 use lightcraft_raster::Rgba8;
 
-use crate::GifError;
+use crate::AnimationError;
 
-/// The longest side of a GIF, in pixels.
+/// The longest side of a frame, in pixels.
 pub const SIDE_MAX: usize = 4096;
 
 const BACKGROUND: [u8; 4] = [0, 0, 0, 255];
 
-/// The size every frame of a GIF has.
+/// The size every frame of an animation has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Canvas {
     width: usize,
@@ -17,14 +17,17 @@ pub struct Canvas {
 }
 
 impl Canvas {
-    pub fn new(width: usize, height: usize) -> Result<Canvas, GifError> {
+    /// A phone held upright, full screen: the frame of an Instagram Story.
+    pub const STORY: Canvas = Canvas { width: 1080, height: 1920 };
+
+    pub fn new(width: usize, height: usize) -> Result<Canvas, AnimationError> {
         let side = 1..=SIDE_MAX;
-        if side.contains(&width) && side.contains(&height) { Ok(Canvas { width, height }) } else { Err(GifError::Size { width, height }) }
+        if side.contains(&width) && side.contains(&height) { Ok(Canvas { width, height }) } else { Err(AnimationError::Size { width, height }) }
     }
 
     /// The canvas with a long side of `long` pixels for a picture of `aspect` (width / height).
     /// An aspect that isn't a positive number gives a square.
-    pub fn for_aspect(aspect: f64, long: usize) -> Result<Canvas, GifError> {
+    pub fn for_aspect(aspect: f64, long: usize) -> Result<Canvas, AnimationError> {
         let aspect = if aspect.is_finite() && aspect > 0.0 { aspect } else { 1.0 };
         let short = ((long as f64 / aspect.max(1.0 / aspect)).round() as usize).max(1);
         if aspect >= 1.0 { Canvas::new(long, short) } else { Canvas::new(short, long) }
@@ -81,7 +84,7 @@ mod tests {
     #[test]
     fn a_side_outside_the_range_is_refused() {
         for (w, h) in [(0, 10), (10, 0), (SIDE_MAX + 1, 10), (10, SIDE_MAX + 1)] {
-            assert!(matches!(Canvas::new(w, h), Err(GifError::Size { .. })), "{w} × {h}");
+            assert!(matches!(Canvas::new(w, h), Err(AnimationError::Size { .. })), "{w} × {h}");
         }
         assert!(Canvas::for_aspect(1.5, SIDE_MAX + 1).is_err());
         assert!(Canvas::new(SIDE_MAX, 1).is_ok());

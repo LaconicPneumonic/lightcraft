@@ -702,7 +702,7 @@ impl Prepared {
 }
 
 /// A slideshow export running in the background (`slideshow.export`; `slideshow.exportStatus`).
-/// A GIF export keeps the same record (`gif.export`; `gif.exportStatus`).
+/// A GIF or video export keeps the same record (`animation.export`; `animation.exportStatus`).
 #[derive(Debug, Default)]
 pub struct ExportRun {
     /// Its row in the activity stack (`activity.cancel {id}` stops it).

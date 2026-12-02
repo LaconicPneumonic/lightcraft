@@ -3625,6 +3625,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightcraft-animation"
+version = "0.21.1"
+dependencies = [
+ "color_quant",
+ "gif",
+ "lightcraft-raster",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lightcraft-catalog"
 version = "0.21.1"
 dependencies = [
@@ -3761,6 +3773,7 @@ dependencies = [
  "harfrust 0.13.3",
  "jxl-oxide",
  "libc",
+ "lightcraft-animation",
  "lightcraft-catalog",
  "lightcraft-codecs",
  "lightcraft-color",
@@ -3771,7 +3784,6 @@ dependencies = [
  "lightcraft-fetch",
  "lightcraft-geocode",
  "lightcraft-geom",
- "lightcraft-gif",
  "lightcraft-gpu",
  "lightcraft-heif",
  "lightcraft-lensdb",
@@ -3843,18 +3855,6 @@ version = "0.21.1"
 dependencies = [
  "proptest",
  "serde",
-]
-
-[[package]]
-name = "lightcraft-gif"
-version = "0.21.1"
-dependencies = [
- "color_quant",
- "gif",
- "lightcraft-raster",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]

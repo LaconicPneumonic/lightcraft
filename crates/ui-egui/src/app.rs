@@ -126,7 +126,7 @@ impl LightcraftApp {
             tasks: Default::default(),
             last_export_result: None,
             slideshow_export_reported: true,
-            gif_export_reported: true,
+            animation_export_reported: true,
             hover_preview: None,
             window_is_fullscreen: false,
             gpu_applied: None,

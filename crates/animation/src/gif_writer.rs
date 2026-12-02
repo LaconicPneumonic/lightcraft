@@ -6,7 +6,9 @@ use std::io::Write;
 
 use gif::{Encoder, Frame, Repeat};
 
-use crate::{Canvas, GifError, Indexed, Plays};
+use lightcraft_raster::Rgba8;
+
+use crate::{AnimationError, AnimationWriter, Canvas, Indexed, Plays, Step, quantize};
 
 /// An animated GIF being written.
 pub struct GifWriter<W: Write> {
@@ -16,7 +18,7 @@ pub struct GifWriter<W: Write> {
 }
 
 impl<W: Write> GifWriter<W> {
-    pub fn new(out: W, canvas: Canvas, plays: Plays) -> Result<GifWriter<W>, GifError> {
+    pub fn new(out: W, canvas: Canvas, plays: Plays) -> Result<GifWriter<W>, AnimationError> {
         let (width, height) = (side(canvas.width(), canvas)?, side(canvas.height(), canvas)?);
         let mut encoder = Encoder::new(out, width, height, &[]).map_err(encode_error)?;
         encoder.set_repeat(repeat(plays)).map_err(encode_error)?;
@@ -24,11 +26,11 @@ impl<W: Write> GifWriter<W> {
     }
 
     /// Append a frame the size of the canvas, shown for `delay` hundredths of a second.
-    pub fn write(&mut self, frame: &Indexed, delay: u16) -> Result<(), GifError> {
+    pub fn write(&mut self, frame: &Indexed, delay: u16) -> Result<(), AnimationError> {
         let (width, height) = (self.canvas.width(), self.canvas.height());
         let colours = frame.palette.len();
         if frame.pixels.len() != self.canvas.pixels() || colours == 0 || !colours.is_multiple_of(3) || colours > 256 * 3 {
-            return Err(GifError::Frame { width, height, pixels: frame.pixels.len(), colours });
+            return Err(AnimationError::Frame { width, height, pixels: frame.pixels.len(), colours });
         }
         let frame = Frame {
             width: side(width, self.canvas)?,
@@ -47,11 +49,6 @@ impl<W: Write> GifWriter<W> {
     pub fn frames(&self) -> usize {
         self.frames
     }
-
-    /// End the file and hand the writer back.
-    pub fn finish(self) -> Result<W, GifError> {
-        self.encoder.into_inner().map_err(encode_error)
-    }
 }
 
 /// The loop count a GIF carries is the number of plays *after the first*: none written plays once,
@@ -63,20 +60,44 @@ fn repeat(plays: Plays) -> Repeat {
     }
 }
 
-fn side(pixels: usize, canvas: Canvas) -> Result<u16, GifError> {
-    u16::try_from(pixels).map_err(|_| GifError::Size { width: canvas.width(), height: canvas.height() })
+impl<W: Write> AnimationWriter for GifWriter<W> {
+    /// The photo in 256 colours of its own.
+    type Picture = Indexed;
+    type Out = W;
+
+    fn canvas(&self) -> Canvas {
+        self.canvas
+    }
+
+    /// Once: the file tells the viewer how often to play the steps.
+    fn passes(&self) -> usize {
+        1
+    }
+
+    fn picture(&self, frame: &Rgba8) -> Indexed {
+        quantize(frame)
+    }
+
+    fn show(&mut self, picture: &Indexed, step: &Step) -> Result<(), AnimationError> {
+        self.write(picture, step.delay())
+    }
+
+    fn finish(self) -> Result<W, AnimationError> {
+        self.encoder.into_inner().map_err(encode_error)
+    }
 }
 
-fn encode_error(e: impl std::fmt::Display) -> GifError {
-    GifError::Encode(e.to_string())
+fn side(pixels: usize, canvas: Canvas) -> Result<u16, AnimationError> {
+    u16::try_from(pixels).map_err(|_| AnimationError::Size { width: canvas.width(), height: canvas.height() })
+}
+
+fn encode_error(e: impl std::fmt::Display) -> AnimationError {
+    AnimationError::Encode(e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use lightcraft_raster::Rgba8;
-
     use super::*;
-    use crate::quantize;
 
     fn flat(canvas: Canvas, colour: [u8; 3]) -> Indexed {
         quantize(&Rgba8::filled(canvas.width(), canvas.height(), [colour[0], colour[1], colour[2], 255]))
@@ -136,7 +157,7 @@ mod tests {
             Indexed { palette: vec![0; 257 * 3], ..good.clone() },
         ];
         for frame in &refused {
-            assert!(matches!(gif.write(frame, 10), Err(GifError::Frame { .. })));
+            assert!(matches!(gif.write(frame, 10), Err(AnimationError::Frame { .. })));
         }
         assert_eq!(gif.frames(), 0);
     }
