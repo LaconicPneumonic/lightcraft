@@ -43,6 +43,12 @@ pub enum Dialog {
     SlideshowExport {
         settings: lightcraft_engine::slideshow_export::ExportSettings,
     },
+    /// File ▸ Export as GIF…: the frames in playing order (photo and seconds each), the plays and
+    /// the size. `ids` is the group the frames number from 1: the photos selected when it opened.
+    GifExport {
+        settings: lightcraft_engine::gif_export::ExportSettings,
+        ids: Vec<u64>,
+    },
     /// `parent`: the folder to create it in (none: the top level). `include_selected`: the new album
     /// holds the selected photos (Lightroom's "Include selected photos"; folders hold none).
     NewAlbum {

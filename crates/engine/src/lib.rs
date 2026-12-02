@@ -44,6 +44,7 @@ pub mod files;
 #[cfg(not(target_arch = "wasm32"))]
 mod focus_scan;
 pub mod fonts;
+pub mod gif_export;
 pub mod guard;
 pub mod import;
 mod import_move;
@@ -100,7 +101,9 @@ use lightcraft_develop::DevelopSettings;
 pub use media::{RenderJob, SourceLevel};
 use serde_json::Value;
 pub use view::{Browse, FilterChip, LibrarySource, Selection, SelectionState, filter_chips};
-pub use {lightcraft_catalog as catalog, lightcraft_develop as develop, lightcraft_gpu as gpu, lightcraft_pipeline as pipeline};
+pub use {
+    lightcraft_catalog as catalog, lightcraft_develop as develop, lightcraft_gif as gif, lightcraft_gpu as gpu, lightcraft_pipeline as pipeline,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -401,6 +404,8 @@ pub struct Session {
     pub activity: activity::Activity,
     /// The last (or running) slideshow export (`slideshow.export`).
     pub slideshow_export: Option<std::sync::Arc<slideshow_export::ExportRun>>,
+    /// The last (or running) GIF export (`gif.export`).
+    pub gif_export: Option<std::sync::Arc<slideshow_export::ExportRun>>,
     /// The last (or running) Build Previews.
     pub preview_build: Option<std::sync::Arc<cmd::previews::PreviewBuild>>,
     /// Preparing photos in the background: settings (app-wide and this library's) and the build
@@ -553,6 +558,7 @@ impl Session {
             prep: Default::default(),
             loupe_edge: 0,
             slideshow_export: None,
+            gif_export: None,
             import_defaults: import::ImportDefaults::default(),
             cache_mb: 0,
             disk_alert: Default::default(),

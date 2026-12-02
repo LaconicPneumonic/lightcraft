@@ -28,6 +28,7 @@ use frame::{
     DIALOG_CHROME_GUESS, DIALOG_MIN_BODY, DIALOG_SCREEN_MARGIN, choices, clicked_backdrop, dialog_body, dialog_field, field, just_opened, num,
     only_shows, return_confirms, trailing_button_row,
 };
+use gif_export::gif_export_body;
 pub(crate) use rename::rename_preview;
 use rename::{RENAME_PREVIEW_ROWS, person_rename_plan};
 pub(crate) use sam_model::show_model_folder;
@@ -36,6 +37,7 @@ use slideshow_export::slideshow_export_body;
 
 pub mod credits;
 pub mod faces;
+pub mod gif_export;
 pub mod import;
 pub mod keymap;
 pub mod lightroom_destination;
@@ -470,6 +472,7 @@ fn dialog_title(app: &LightcraftApp, dlg: &Dialog) -> String {
         Dialog::Export { .. } => "Export",
         Dialog::ContactSheet { .. } => "Contact Sheet PDF",
         Dialog::SlideshowExport { .. } => "Export Slideshow",
+        Dialog::GifExport { .. } => "Export as GIF",
         Dialog::Print => "Print",
         Dialog::Merge { opts } => opts.title(),
         Dialog::Settings { .. } => "Settings",
@@ -572,6 +575,7 @@ fn fixed_ok_label(app: &LightcraftApp, dlg: &Dialog, informational: bool) -> &'s
         Dialog::LightroomResult { first: Some(_), .. } => "Show in Library",
         Dialog::ContactSheet { .. } => "Choose PDF…",
         Dialog::SlideshowExport { .. } => "Export…",
+        Dialog::GifExport { .. } => "Export…",
         Dialog::Print => "Print to PDF…",
         Dialog::Merge { .. } => "Merge",
         Dialog::DenoiseModel { info, .. } if !informational && info["download"].is_string() => "Accept & Download",
@@ -723,6 +727,7 @@ fn confirmed(app: &mut LightcraftApp, ctx: &egui::Context, dlg: &mut Dialog) -> 
                     | Dialog::Export { .. }
                     | Dialog::ContactSheet { .. }
                     | Dialog::SlideshowExport { .. }
+                    | Dialog::GifExport { .. }
                     | Dialog::Print
                     | Dialog::NewAlbum { .. }
                     | Dialog::NewSmartAlbum { .. }
@@ -2120,6 +2125,7 @@ fn dialog_content(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, body_m
         Dialog::CopySettings { groups } => group_checklist(ui, "copyGroup", groups),
         Dialog::PasteSettings { .. } => paste_settings_body(app, ui, t, dlg),
         Dialog::SlideshowExport { settings } => slideshow_export_body(app, ui, settings),
+        Dialog::GifExport { settings, ids } => gif_export_body(app, ui, settings, ids),
         Dialog::ContactSheet { .. } => contact_sheet_body(app, ui, dlg),
         Dialog::Export { .. } => export_body(app, ui, t, dlg),
         Dialog::Merge { opts } => crate::merge::body(app, ui, opts),
