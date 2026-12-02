@@ -132,13 +132,22 @@ mod tests {
         assert_eq!(frame.pixels.len(), 96 * 64);
     }
 
-    /// A procedural demo photo, as 8-bit sRGB-like pixels.
-    fn demo_photo(max_edge: usize) -> Rgba8 {
-        let scene = lightcraft_scenes::demo_library().into_iter().next().unwrap();
-        let linear = scene.render_fit_serial(max_edge);
-        let level = |v: f32| (v.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
-        let data = linear.data.iter().map(|p| [level(p[0]), level(p[1]), level(p[2]), 255]).collect();
-        Rgba8 { width: linear.width, height: linear.height, data }
+    /// A picture with a photo's ingredients: a sky graded from blue to a warm horizon with a glow in
+    /// it, over dark textured ground. Tens of thousands of colours, within a photo's narrow gamut.
+    fn photo_like(w: usize, h: usize) -> Rgba8 {
+        let horizon = h * 2 / 3;
+        Rgba8::from_fn(w, h, |x, y| {
+            let (fx, fy) = (x as f32 / w as f32, y as f32 / horizon as f32);
+            if y < horizon {
+                let glow = (1.0 - ((fx - 0.6).powi(2) + (fy - 1.0).powi(2)).sqrt() * 2.0).max(0.0);
+                let level = |top: f32, bottom: f32, lift: f32| (top + (bottom - top) * fy + lift * glow).clamp(0.0, 255.0) as u8;
+                [level(40.0, 250.0, 30.0), level(60.0, 180.0, 60.0), level(140.0, 120.0, 40.0), 255]
+            } else {
+                // a small hash of the position stands in for foliage texture
+                let grain = ((x * 7919 + y * 104_729) % 41) as u8;
+                [30 + grain, 45 + grain, 20 + grain / 2, 255]
+            }
+        })
     }
 
     /// The largest difference, over the three channels, between the two pictures' averages of an 8 × 8 block.
@@ -158,8 +167,8 @@ mod tests {
 
     #[test]
     fn diffusion_keeps_a_photos_local_average_colour() {
-        for max_edge in [160, 400] {
-            let image = demo_photo(max_edge);
+        for (w, h) in [(160, 107), (400, 267)] {
+            let image = photo_like(w, h);
             let frame = quantize(&image);
             let blocks: Vec<f64> = (0..image.height - 8)
                 .step_by(8)
@@ -167,8 +176,8 @@ mod tests {
                 .map(|(bx, by)| block_error(&image, &frame, bx, by))
                 .collect();
             let mean = blocks.iter().sum::<f64>() / blocks.len() as f64;
-            // measured 0.3–0.6 levels on the demo photos; plain nearest-colour mapping gives several
-            assert!(mean < 1.5, "{max_edge} px: blocks are off by {mean:.2} levels on average");
+            // (the demo photos of `lightcraft-scenes` measure 0.3–0.6 levels at 800 pixels)
+            assert!(mean < 1.5, "{w} × {h}: blocks are off by {mean:.2} levels on average");
         }
     }
 
