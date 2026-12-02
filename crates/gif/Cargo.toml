@@ -1,0 +1,20 @@
+[package]
+name = "lightcraft-gif"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LightCraft animated GIFs: the frame sequence (order, time per photo, plays), colour reduction and the encoder (L1)"
+
+[lints]
+workspace = true
+
+[dependencies]
+lightcraft-raster = { workspace = true }
+color_quant = { workspace = true }
+gif = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+lightcraft-scenes = { workspace = true }

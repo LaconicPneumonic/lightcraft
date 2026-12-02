@@ -3844,6 +3844,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightcraft-gif"
+version = "0.21.1"
+dependencies = [
+ "color_quant",
+ "gif",
+ "lightcraft-raster",
+ "lightcraft-scenes",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lightcraft-gpu"
 version = "0.21.1"
 dependencies = [
