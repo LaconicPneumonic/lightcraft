@@ -1,4 +1,4 @@
-//! What an animated GIF shows: [`Step`]s of (photo, seconds) in playing order, and how many times
+//! What an animation shows: [`Step`]s of (photo, seconds) in playing order, and how many times
 //! the whole sequence [`Plays`].
 //!
 //! Photos are numbered from 1, by their position in the group being exported. A photo may appear
@@ -16,7 +16,7 @@ pub const SECONDS_MIN: f64 = 0.02;
 pub const SECONDS_MAX: f64 = 600.0;
 /// The most steps a sequence takes.
 pub const STEPS_MAX: usize = 2000;
-/// The most times a GIF can be told to play.
+/// The most times a sequence can be told to play: what a GIF's loop count holds.
 pub const PLAYS_MAX: u16 = u16::MAX;
 
 /// One photo held on screen for a time.
@@ -106,13 +106,13 @@ pub enum SequenceError {
     NoPhotos,
     #[error("the sequence has no steps: write `<photo>:<seconds>` for each, for example `1:2 3:1 2:5 x3`")]
     Empty,
-    #[error("a GIF takes at most {max} steps, not {0}", max = STEPS_MAX)]
+    #[error("a sequence takes at most {max} steps, not {0}", max = STEPS_MAX)]
     TooLong(usize),
     #[error("`{0}` is neither a step (`<photo>:<seconds>`, for example `3:1.5`) nor a number of plays (`x3`, `forever`)")]
     Token(String),
     #[error("the number of plays (`{0}`) comes last")]
     PlaysNotLast(String),
-    #[error("a GIF plays 1–{max} times or forever, not {0}", max = PLAYS_MAX)]
+    #[error("a sequence plays 1–{max} times or forever, not {0}", max = PLAYS_MAX)]
     Plays(String),
     #[error("step {step} shows photo {photo}, but the photos are numbered 1–{photos}")]
     Photo { step: usize, photo: usize, photos: usize },
@@ -175,11 +175,6 @@ impl Sequence {
     pub fn plays(&self) -> Plays {
         self.plays
     }
-
-    /// Seconds one play lasts, as the GIF will time it.
-    pub fn seconds(&self) -> f64 {
-        self.steps.iter().map(|s| f64::from(s.delay()) / 100.0).sum()
-    }
 }
 
 /// The text form [`Sequence::parse`] reads.
@@ -223,7 +218,6 @@ mod tests {
         let s = Sequence::parse("1:2 3:1 2:5 x3", 3).unwrap();
         assert_eq!(s.steps(), [step(1, 2.0), step(3, 1.0), step(2, 5.0)]);
         assert_eq!(s.plays(), Plays::times(3).unwrap());
-        assert_eq!(s.seconds(), 8.0);
     }
 
     #[test]

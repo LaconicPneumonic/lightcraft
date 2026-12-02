@@ -1,9 +1,9 @@
 [package]
-name = "lightcraft-gif"
+name = "lightcraft-animation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "LightCraft animated GIFs: the frame sequence (order, time per photo, plays), colour reduction and the encoder (L1)"
+description = "LightCraft animations: a frame sequence (order, time per photo, plays) written as an animated GIF or an H.264 video (L1)"
 
 [lints]
 workspace = true

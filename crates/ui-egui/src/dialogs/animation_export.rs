@@ -1,12 +1,12 @@
-//! File ▸ Export as GIF…: the selected photos as one animated GIF. The dialog lists the frames in
-//! playing order (which photo, for how long), the number of plays and the size; its choices go to
-//! `app.gifExport`, which asks where to write and starts the engine's `gif.export` in the
-//! background. The export's row in the activity stack shows its progress and ✕ (the engine owns
-//! the row); [`poll`] tells the user how it ended.
+//! File ▸ Export as GIF or Video…: the selected photos as one animated GIF or one video. The dialog
+//! has the format, the frames in playing order (which photo, for how long), the number of plays
+//! and a GIF's size; its choices go to `app.animationExport`, which asks where to write and starts
+//! the engine's `animation.export` in the background. The export's row in the activity stack shows
+//! its progress and ✕ (the engine owns the row); [`poll`] tells the user how it ended.
 
+use lightcraft_engine::animation::{Canvas, FRAMES_PER_SECOND, Format, PLAYS_MAX, Plays, SECONDS_MAX, SECONDS_MIN, STEPS_MAX, Step};
+use lightcraft_engine::animation_export::{ExportSettings, SECONDS_DEFAULT};
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::gif::{PLAYS_MAX, Plays, SECONDS_MAX, SECONDS_MIN, STEPS_MAX, Step};
-use lightcraft_engine::gif_export::{ExportSettings, SECONDS_DEFAULT};
 use serde_json::{Value, json};
 
 use super::Tokens;
@@ -16,24 +16,25 @@ use crate::icons::Icon;
 use crate::pick::{PickRequest, Picked};
 use crate::state::Dialog;
 
-/// `dialog.gifExport`: open the dialog on the selected photos, each shown once in view order.
+/// `dialog.animationExport`: open the dialog on the selected photos, each shown once in view order.
 pub fn open(app: &mut LightcraftApp) -> Result<Value, String> {
-    let ids: Vec<u64> = lightcraft_engine::gif_export::selected_in_view_order(&mut app.session).into_iter().map(|id| id.0).collect();
+    let ids: Vec<u64> = lightcraft_engine::animation_export::selected_in_view_order(&mut app.session).into_iter().map(|id| id.0).collect();
     if ids.is_empty() {
-        return Err("select the photos to export as a GIF".into());
+        return Err("select the photos to export as a GIF or video".into());
     }
-    app.ui.dialog = Some(Dialog::GifExport { settings: ExportSettings::for_group(ids.len()), ids });
+    app.ui.dialog = Some(Dialog::AnimationExport { settings: ExportSettings::for_group(ids.len()), ids });
     Ok(Value::Null)
 }
 
-/// `app.gifExport {frames, plays, size, ids, path?}`: without a path, a save dialog asks for one first.
+/// `app.animationExport {format, frames, plays, size?, ids, path?}`: without a path, a save dialog
+/// for the format's kind of file asks for one first.
 pub fn start(app: &mut LightcraftApp, id: &str, p: &Value) -> Result<Value, String> {
-    if app.session.gif_export.as_ref().is_some_and(|r| r.running()) {
-        return Err("a GIF export is already running".into());
+    if app.session.animation_export.as_ref().is_some_and(|r| r.running()) {
+        return Err("a GIF or video export is already running".into());
     }
     let mut params = p.clone();
     if p.get("path").and_then(Value::as_str).is_none_or(|x| x.trim().is_empty()) {
-        let req = PickRequest::save(crate::i18n::tr("Export as GIF"), "GIF", &["gif"], "Animation.gif");
+        let req = save_request(p.get("format").and_then(|f| serde_json::from_value(f.clone()).ok()).unwrap_or(Format::Gif));
         let paths = match crate::pick::ask(app, id, p, "path", req, |_| None) {
             Picked::Now(paths) => paths,
             Picked::Later => return Ok(Value::Null),
@@ -42,25 +43,47 @@ pub fn start(app: &mut LightcraftApp, id: &str, p: &Value) -> Result<Value, Stri
         let Some(path) = paths.into_iter().next() else { return Ok(Value::Null) };
         params["path"] = json!(path);
     }
-    let r = app.run("gif.export", params)?;
-    app.gif_export_reported = false;
+    let r = app.run("animation.export", params)?;
+    app.animation_export_reported = false;
     Ok(r)
+}
+
+/// The save dialog for a file of `format`.
+fn save_request(format: Format) -> PickRequest {
+    match format {
+        Format::Gif => PickRequest::save(crate::i18n::tr("Export as GIF"), "GIF", &["gif"], "Animation.gif"),
+        Format::Mp4 => PickRequest::save(crate::i18n::tr("Export as Video"), "MP4", &["mp4"], "Story.mp4"),
+    }
+}
+
+/// "GIF exported: 3 frames", or "Video exported: 24 s".
+fn exported(r: &Value) -> String {
+    if r["format"] == json!(Format::Mp4) {
+        let seconds = r["seconds"].as_f64().unwrap_or(0.0) * r["plays"].as_f64().unwrap_or(1.0);
+        return crate::i18n::tr_format!("Video exported: {seconds} s", seconds = rounded(seconds));
+    }
+    let frames = r["frames"].as_u64().unwrap_or(0);
+    crate::i18n::tr_format!("GIF exported: {n} frame{}", crate::i18n::plural_s(frames as usize), n = frames)
+}
+
+/// Seconds to the hundredth, for showing.
+fn rounded(seconds: f64) -> f64 {
+    (seconds * 100.0).round() / 100.0
 }
 
 /// Each frame: when the export has ended, say how (once).
 pub fn poll(app: &mut LightcraftApp, ctx: &egui::Context) {
-    if app.gif_export_reported {
+    if app.animation_export_reported {
         return;
     }
-    let Some(run) = app.session.gif_export.clone() else { return };
+    let Some(run) = app.session.animation_export.clone() else { return };
     if run.running() {
         return;
     }
-    app.gif_export_reported = true;
+    app.animation_export_reported = true;
     let msg = match run.result() {
         Some(Ok(r)) => {
-            let frames = r["frames"].as_u64().unwrap_or(0);
-            let mut m = crate::i18n::tr_format!("GIF exported: {n} frame{}", crate::i18n::plural_s(frames as usize), n = frames);
+            let mut m = exported(&r);
             if let Some(n) = r["skipped"].as_u64().filter(|n| *n > 0) {
                 m += &crate::i18n::tr_format!(" · {n} skipped (could not be rendered)", n = n);
             }
@@ -90,10 +113,12 @@ impl RowEdit {
     }
 }
 
-/// File ▸ Export as GIF…: the frames, the plays and the size; where comes after (a save dialog).
-pub(super) fn gif_export_body(app: &mut LightcraftApp, ui: &mut egui::Ui, settings: &mut ExportSettings, ids: &[u64]) {
+/// File ▸ Export as GIF or Video…: the format, the frames, the plays and a GIF's size; where comes
+/// after (a save dialog).
+pub(super) fn animation_export_body(app: &mut LightcraftApp, ui: &mut egui::Ui, settings: &mut ExportSettings, ids: &[u64]) {
     let t = Tokens::get(ui.ctx());
     let names: Vec<String> = ids.iter().map(|id| photo_name(app, *id)).collect();
+    choices(ui, "Format", "animationExportFormat", &[(Format::Gif, "GIF"), (Format::Mp4, "Story video")], &mut settings.format);
     ui.label(egui::RichText::new(summary(settings, ids.len())).color(t.text_dim));
     frame_rows(ui, &mut settings.frames, &names);
     ui.horizontal(|ui| {
@@ -103,29 +128,65 @@ pub(super) fn gif_export_body(app: &mut LightcraftApp, ui: &mut egui::Ui, settin
         }
         every_frame_seconds(ui, &mut settings.frames);
     });
+    let note = match settings.format {
+        Format::Gif => gif_rows(ui, settings),
+        Format::Mp4 => video_rows(ui, settings),
+    };
+    ui.label(egui::RichText::new(note).color(t.text_dim));
+}
+
+/// A GIF's plays and size, and the note under them.
+fn gif_rows(ui: &mut egui::Ui, settings: &mut ExportSettings) -> String {
     plays_row(ui, &mut settings.plays);
-    choices(ui, "Size", "gifExportSize", &[(480, "480 px"), (800, "800 px"), (1200, "1200 px")], &mut settings.size);
+    choices(ui, "Size", "animationExportSize", &[(480, "480 px"), (800, "800 px"), (1200, "1200 px")], &mut settings.size);
     let note =
         "The GIF takes the shape of the first frame's photo; a photo of another shape is centred on black. Photos are exported with their edits.";
-    ui.label(egui::RichText::new(crate::i18n::tr(note)).color(t.text_dim));
+    crate::i18n::tr(note).to_string()
+}
+
+/// A video's plays and its one size, and the note under them. A video cannot loop forever, so
+/// "forever" becomes one play.
+fn video_rows(ui: &mut egui::Ui, settings: &mut ExportSettings) -> String {
+    let mut times = match settings.plays {
+        Plays::Times(n) => n.get(),
+        Plays::Forever => 1,
+    };
+    let mut changed = false;
+    field(ui, "Plays", |ui| changed = plays_count(ui, &mut times).changed());
+    if changed {
+        // left alone, "forever" stays for the GIF the user may switch back to
+        settings.plays = Plays::times(u64::from(times)).unwrap_or(settings.plays);
+    }
+    let story = Canvas::STORY;
+    field(ui, "Size", |ui| {
+        ui.label(crate::i18n::tr_format!("{w} × {h} px · {fps} frames a second", w = story.width(), h = story.height(), fps = FRAMES_PER_SECOND));
+    });
+    let note = "The video is the frame of an Instagram Story, without sound; a photo of another shape is centred on black. It holds every play, and each photo without loss: about 3 MB a frame. Photos are exported with their edits.";
+    crate::i18n::tr(note).to_string()
 }
 
 fn photo_name(app: &LightcraftApp, id: u64) -> String {
     app.session.catalog.photo(PhotoId(id)).map(|p| p.file_name.clone()).unwrap_or_default()
 }
 
-/// "N photos · M frames · one play lasts S s".
+/// "N photos · M frames · one play lasts S s", the seconds as the format will time them. A video
+/// holds every play, so its whole length follows.
 fn summary(settings: &ExportSettings, photos: usize) -> String {
     let frames = settings.frames.len();
-    let seconds: f64 = settings.frames.iter().map(|f| f64::from(f.delay()) / 100.0).sum();
-    crate::i18n::tr_format!(
+    let seconds: f64 = settings.frames.iter().map(|f| settings.format.seconds(f)).sum();
+    let one_play = crate::i18n::tr_format!(
         "{n} photo{} · {frames} frame{} · one play lasts {seconds} s",
         crate::i18n::plural_s(photos),
         crate::i18n::plural_s(frames),
         n = photos,
         frames = frames,
-        seconds = (seconds * 100.0).round() / 100.0
-    )
+        seconds = rounded(seconds)
+    );
+    if settings.format == Format::Gif {
+        return one_play;
+    }
+    let whole = seconds * settings.format.passes(settings.plays) as f64;
+    one_play + &crate::i18n::tr_format!(" · the video lasts {seconds} s", seconds = rounded(whole))
 }
 
 /// The frames in playing order, one row each: its photo, its seconds, and move up / down / remove.
@@ -149,15 +210,19 @@ fn frame_row(ui: &mut egui::Ui, i: usize, count: usize, frame: &mut Step, names:
     ui.horizontal(|ui| {
         ui.add_sized([28.0, 20.0], egui::Label::new(format!("{}.", i + 1)));
         photo_choice(ui, i, frame, names);
-        seconds_field(ui, &format!("gifExportSeconds-{i}"), "Seconds on screen", &mut frame.seconds);
+        seconds_field(ui, &format!("animationExportSeconds-{i}"), "Seconds on screen", &mut frame.seconds);
         let button = egui::vec2(24.0, 24.0);
-        if crate::widgets::icon_button(ui, &format!("gifExportUp-{i}"), Icon::ChevronUp, button, false, i > 0, "Show earlier").clicked() {
+        if crate::widgets::icon_button(ui, &format!("animationExportUp-{i}"), Icon::ChevronUp, button, false, i > 0, "Show earlier").clicked() {
             edit = Some(RowEdit::Up(i));
         }
-        if crate::widgets::icon_button(ui, &format!("gifExportDown-{i}"), Icon::ChevronDown, button, false, i + 1 < count, "Show later").clicked() {
+        if crate::widgets::icon_button(ui, &format!("animationExportDown-{i}"), Icon::ChevronDown, button, false, i + 1 < count, "Show later")
+            .clicked()
+        {
             edit = Some(RowEdit::Down(i));
         }
-        if crate::widgets::icon_button(ui, &format!("gifExportRemove-{i}"), Icon::Close, button, false, count > 1, "Remove this frame").clicked() {
+        if crate::widgets::icon_button(ui, &format!("animationExportRemove-{i}"), Icon::Close, button, false, count > 1, "Remove this frame")
+            .clicked()
+        {
             edit = Some(RowEdit::Remove(i));
         }
     });
@@ -167,13 +232,13 @@ fn frame_row(ui: &mut egui::Ui, i: usize, count: usize, frame: &mut Step, names:
 /// Which photo of the group the frame shows.
 fn photo_choice(ui: &mut egui::Ui, i: usize, frame: &mut Step, names: &[String]) {
     let label = |photo: usize| format!("{photo}  {}", names.get(photo.wrapping_sub(1)).map_or("", String::as_str));
-    let combo = crate::widgets::combo_box(("gifExportPhoto", i)).width(220.0).selected_text(label(frame.photo)).show_ui(ui, |ui| {
+    let combo = crate::widgets::combo_box(("animationExportPhoto", i)).width(220.0).selected_text(label(frame.photo)).show_ui(ui, |ui| {
         for photo in 1..=names.len() {
             ui.selectable_value(&mut frame.photo, photo, label(photo));
         }
     });
     crate::widgets::name_combo(&combo.response, crate::i18n::tr("Photo"));
-    crate::widgets::register(ui, format!("combo:gifExportPhoto-{i}"), combo.response.rect);
+    crate::widgets::register(ui, format!("combo:animationExportPhoto-{i}"), combo.response.rect);
 }
 
 fn seconds_field(ui: &mut egui::Ui, id: &str, name: &str, seconds: &mut f64) -> egui::Response {
@@ -195,7 +260,7 @@ fn add_frame(frames: &mut Vec<Step>, photos: usize) {
 fn every_frame_seconds(ui: &mut egui::Ui, frames: &mut [Step]) {
     let mut seconds = frames.first().map_or(SECONDS_DEFAULT, |f| f.seconds);
     ui.label(crate::i18n::tr("Every frame"));
-    if seconds_field(ui, "gifExportEverySeconds", "Seconds on screen for every frame", &mut seconds).changed() {
+    if seconds_field(ui, "animationExportEverySeconds", "Seconds on screen for every frame", &mut seconds).changed() {
         frames.iter_mut().for_each(|f| f.seconds = seconds);
     }
 }
@@ -209,19 +274,24 @@ fn plays_row(ui: &mut egui::Ui, plays: &mut Plays) {
     };
     field(ui, "Plays", |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        if crate::widgets::text_button(ui, "gifExportPlays-forever", "Forever", forever).clicked() {
+        if crate::widgets::text_button(ui, "animationExportPlays-forever", "Forever", forever).clicked() {
             forever = true;
         }
-        if crate::widgets::text_button(ui, "gifExportPlays-times", "Times", !forever).clicked() {
+        if crate::widgets::text_button(ui, "animationExportPlays-times", "Times", !forever).clicked() {
             forever = false;
         }
         if !forever {
-            let drag = egui::DragValue::new(&mut times).range(1..=PLAYS_MAX);
-            let r = crate::widgets::named(ui.add(drag), crate::i18n::tr("Number of plays"));
-            crate::widgets::register(ui, "drag:gifExportPlaysCount", r.rect);
+            plays_count(ui, &mut times);
         }
     });
     *plays = if forever { Plays::Forever } else { Plays::times(u64::from(times)).unwrap_or(Plays::Forever) };
+}
+
+fn plays_count(ui: &mut egui::Ui, times: &mut u16) -> egui::Response {
+    let drag = egui::DragValue::new(times).range(1..=PLAYS_MAX);
+    let r = crate::widgets::named(ui.add(drag), crate::i18n::tr("Number of plays"));
+    crate::widgets::register(ui, "drag:animationExportPlaysCount", r.rect);
+    r
 }
 
 #[cfg(test)]
@@ -260,14 +330,14 @@ mod tests {
         let mut seen_row = false;
         loop {
             h.step();
-            seen_row |= h.app.session.activity.list().iter().any(|t| t.kind == "export" && t.label == "Exporting GIF");
-            if h.app.gif_export_reported && h.app.session.gif_export.is_some() {
+            seen_row |= h.app.session.activity.list().iter().any(|t| t.kind == "export" && t.label.starts_with("Exporting "));
+            if h.app.animation_export_reported && h.app.session.animation_export.is_some() {
                 break;
             }
             assert!(Instant::now() < deadline, "export did not finish");
             std::thread::sleep(Duration::from_millis(5));
         }
-        let run = h.app.session.gif_export.clone().unwrap();
+        let run = h.app.session.animation_export.clone().unwrap();
         let mut r = run.result().unwrap().unwrap();
         r["sawRow"] = json!(seen_row);
         r["toast"] = json!(h.app.ui.toast.as_ref().map(|t| t.0.clone()));
@@ -275,17 +345,17 @@ mod tests {
     }
 
     #[test]
-    fn menu_dialog_picker_and_background_gif_export() {
+    fn menu_dialog_picker_and_background_animation_export() {
         let dir = std::env::temp_dir().join(format!("lc-ui-gifexp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("Trip.gif").to_string_lossy().to_string();
         let (_files, mut app, asked) = app_answering("gifexp", path.clone());
-        assert!(crate::menus::ui_enabled(&app, "dialog.gifExport"));
-        app.run("dialog.gifExport", json!({})).unwrap();
-        let Some(Dialog::GifExport { settings, ids }) = app.ui.dialog.as_mut() else { panic!("no GIF export dialog") };
+        assert!(crate::menus::ui_enabled(&app, "dialog.animationExport"));
+        app.run("dialog.animationExport", json!({})).unwrap();
+        let Some(Dialog::AnimationExport { settings, ids }) = app.ui.dialog.as_mut() else { panic!("no export dialog") };
         assert_eq!(ids.len(), 3);
         assert_eq!(settings.frames, [1, 2, 3].map(|photo| Step { photo, seconds: 1.0 }), "every selected photo once, in order");
-        assert_eq!((settings.plays, settings.size), (Plays::Forever, 800));
+        assert_eq!((settings.format, settings.plays, settings.size), (Format::Gif, Plays::Forever, 800));
         // photo 1 for 2 s, photo 3 for 1 s, photo 2 for 5 s, three plays
         settings.frames = vec![Step { photo: 1, seconds: 2.0 }, Step { photo: 3, seconds: 1.0 }, Step { photo: 2, seconds: 5.0 }];
         settings.plays = Plays::times(3).unwrap();
@@ -305,12 +375,60 @@ mod tests {
     }
 
     #[test]
+    fn the_dialog_exports_a_story_video_when_that_format_is_chosen() {
+        let dir = std::env::temp_dir().join(format!("lc-ui-videoexp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("Story.mp4").to_string_lossy().to_string();
+        let (_files, mut app, asked) = app_answering("videoexp", path.clone());
+        app.run("dialog.animationExport", json!({})).unwrap();
+        let Some(Dialog::AnimationExport { settings, .. }) = app.ui.dialog.as_mut() else { panic!("no export dialog") };
+        settings.format = Format::Mp4;
+        settings.frames = vec![Step { photo: 2, seconds: 0.2 }, Step { photo: 1, seconds: 0.1 }];
+        settings.plays = Plays::times(2).unwrap();
+        let mut h = crate::headless::Headless::new(app, [1000.0, 800.0], 1.0);
+        h.step();
+        h.step();
+        let on_screen = |id: &str| crate::control::widget_rect(&h.app, id).is_some();
+        assert_eq!(["button:animationExportFormat-1", "drag:animationExportPlaysCount"].map(on_screen), [true, true]);
+        assert!(!on_screen("button:animationExportSize-0") && !on_screen("button:animationExportPlays-forever"), "a video has one size and an end");
+        let r = run_dialog(&mut h);
+        let req = asked.lock().unwrap();
+        assert_eq!(req[0].filter.as_ref().unwrap().1, &["mp4"]);
+        assert_eq!((r["format"].as_str(), r["width"].as_u64(), r["height"].as_u64()), (Some("mp4"), Some(1080), Some(1920)), "{r}");
+        assert_eq!((r["frames"].as_u64(), r["plays"].as_u64()), (Some(2), Some(2)), "{r}");
+        assert!(r["sawRow"].as_bool().unwrap(), "the export showed in the activity stack");
+        assert_eq!(std::fs::read(&path).unwrap()[4..8], *b"ftyp");
+        assert!(r["toast"].as_str().unwrap().contains("Video exported: 0.6 s"), "{r}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_summary_times_one_play_and_a_videos_whole_length() {
+        let mut settings = ExportSettings::for_group(3);
+        settings.frames = vec![Step { photo: 1, seconds: 2.0 }, Step { photo: 3, seconds: 1.0 }, Step { photo: 2, seconds: 5.0 }];
+        settings.plays = Plays::times(3).unwrap();
+        assert_eq!(summary(&settings, 3), "3 photos · 3 frames · one play lasts 8 s");
+        settings.format = Format::Mp4;
+        assert_eq!(summary(&settings, 3), "3 photos · 3 frames · one play lasts 8 s · the video lasts 24 s");
+        settings.plays = Plays::Forever;
+        assert_eq!(summary(&settings, 3), "3 photos · 3 frames · one play lasts 8 s · the video lasts 8 s", "forever is one play");
+    }
+
+    #[test]
+    fn a_video_takes_no_size_and_a_gif_does() {
+        let mut settings = ExportSettings::for_group(2);
+        assert_eq!(settings.params()["size"], 800);
+        settings.format = Format::Mp4;
+        assert_eq!(settings.params(), json!({"format": "mp4", "frames": settings.frames, "plays": "forever"}));
+    }
+
+    #[test]
     fn the_dialog_needs_a_selection() {
         let (_files, mut app, _) = app_answering("gifexp-none", String::new());
         app.session.selection.ids.clear();
         app.session.selection.active = None;
-        assert!(!crate::menus::ui_enabled(&app, "dialog.gifExport"));
-        assert!(app.run("dialog.gifExport", json!({})).is_err());
+        assert!(!crate::menus::ui_enabled(&app, "dialog.animationExport"));
+        assert!(app.run("dialog.animationExport", json!({})).is_err());
         assert!(app.ui.dialog.is_none());
     }
 

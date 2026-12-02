@@ -70,8 +70,8 @@ use serde_json::Value;
 
 pub use command_error::CommandError;
 pub use control::{ControlRequest, ControlResponse};
+pub use dialogs::animation_export;
 pub use dialogs::credits;
-pub use dialogs::gif_export;
 pub use dialogs::import;
 pub use dialogs::lightroom_destination;
 pub use dialogs::merge;
@@ -358,8 +358,8 @@ pub struct LightcraftApp {
     pub last_export_result: Option<Value>,
     /// The last slideshow export's end has been told (a toast).
     pub slideshow_export_reported: bool,
-    /// The last GIF export's end has been told (a toast).
-    pub gif_export_reported: bool,
+    /// The last GIF or video export's end has been told (a toast).
+    pub animation_export_reported: bool,
     /// The look the loupe shows while the pointer rests on a preset or profile (set by the
     /// panels each frame; nothing is committed, no history entry).
     pub hover_preview: Option<HoverPreview>,

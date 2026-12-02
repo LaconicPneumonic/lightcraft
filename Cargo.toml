@@ -49,7 +49,7 @@ lightcraft-heif = { path = "crates/heif" }
 lightcraft-segment = { path = "crates/segment" }
 lightcraft-geocode = { path = "crates/geocode" }
 lightcraft-slideshow = { path = "crates/slideshow" }
-lightcraft-gif = { path = "crates/gif" }
+lightcraft-animation = { path = "crates/animation" }
 lightcraft-testkit = { path = "crates/testkit" }
 
 # foundation
@@ -86,7 +86,7 @@ ab_glyph = { version = "0.2", default-features = false, features = ["std"] }  # 
 png = "0.18"
 tiff = "0.11"
 image-webp = "0.2"
-# Animated GIF export (crates/gif): the encoder image already pulls in, and its NeuQuant palette fitter.
+# GIF export (crates/animation): the encoder image already pulls in, and its NeuQuant palette fitter.
 gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }
 color_quant = "1.1"
 moxcms = { version = "0.9", default-features = false, features = ["lut"] }
