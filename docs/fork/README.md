@@ -17,6 +17,15 @@ cover only what differs.
 |---|---|---|---|
 | GIF and video export: photos in a chosen order, each for its own time, played a chosen number of times, as an animated GIF or an Instagram Story video | `animation.export`, `animation.exportStatus`; File ▸ Export as GIF or Video… | `crates/animation`, `crates/engine/src/animation_export.rs`, `crates/ui-egui/src/dialogs/animation_export.rs` | 0.21.1 |
 
+## Upstream fixes taken early
+
+Fixes cherry-picked from upstream's `main` (with `git cherry-pick -x`) because the release this build is based on
+doesn't have them. When a build moves to a release that contains one, its row goes and the merge keeps upstream's side.
+
+| Fix | Upstream | Lives in | Taken into |
+|---|---|---|---|
+| Clipping warnings (J) start off at each launch: a settings file that had them on painted every photo red and blue | pull request 3909 (issue 3888), merged after 0.22.0 | `crates/ui-egui/src/state.rs` | 0.21.1 |
+
 ## Remotes and branches
 
 | Name | What it is | Rule |
